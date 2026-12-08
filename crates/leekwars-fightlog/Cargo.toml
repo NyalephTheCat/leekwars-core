@@ -1,0 +1,28 @@
+[package]
+name = "leekwars-fightlog"
+description = "Leek Wars fight records and action logs: typed, lossless round-trip of fight/get responses (unofficial)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["leekwars", "fight", "replay"]
+categories = ["games", "parser-implementations"]
+
+[features]
+default = []
+## Fight corpus files on disk (monthly zstd JSON-lines). Not WASM-compatible.
+corpus = ["dep:zstd", "dep:jiff"]
+
+[dependencies]
+leekwars-data.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+num_enum.workspace = true
+thiserror.workspace = true
+zstd = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
+
+[lints]
+workspace = true

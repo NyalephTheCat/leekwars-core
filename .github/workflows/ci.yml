@@ -1,0 +1,22 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    uses: NyalephTheCat/leekwars-dev/.github/workflows/rust.yml@main
+    with:
+      wasm-packages: "leekwars-data leekwars-fightlog"
+
+  generated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - name: codes.rs matches the fixture snapshot's constants
+        run: cargo xtask gen-codes --from crates/leekwars-data/tests/fixtures/get-all-mini.json --check

@@ -1,0 +1,30 @@
+[package]
+name = "leekwars-data"
+description = "Typed Leek Wars game data (items, weapons, chips, summons, components, constants) and level/capital rules (unofficial)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["leekwars", "game-data"]
+categories = ["games"]
+
+[features]
+default = []
+## Snapshot directories on disk (zstd files + manifest). Not WASM-compatible.
+fs = ["dep:zstd", "dep:toml", "dep:sha2", "dep:jiff"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+num_enum.workspace = true
+bitflags.workspace = true
+thiserror.workspace = true
+zstd = { workspace = true, optional = true }
+toml = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
+
+[lints]
+workspace = true
