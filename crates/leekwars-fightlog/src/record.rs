@@ -166,8 +166,8 @@ pub struct FightData {
     pub version: u32,
     /// The map.
     pub map: FightMap,
-    /// Entities at the start of the fight (leeks, bosses, mobs, chests…), indexed by fight
-    /// entity id; summons appear as they are created.
+    /// Entities (leeks, bosses, mobs, chests, summons), in play order — look them up by
+    /// [`Entity::id`], not by position.
     pub leeks: Vec<Entity>,
     /// The action log.
     pub actions: Vec<Action>,
@@ -207,7 +207,7 @@ pub struct FightMap {
 /// An entity of the fight at its start.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entity {
-    /// Fight entity id (index in [`FightData::leeks`]).
+    /// Fight entity id (what log actions refer to).
     pub id: i32,
     /// Name.
     pub name: String,

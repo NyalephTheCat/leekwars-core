@@ -18,8 +18,8 @@ round-trips, every action is recognised, every code maps to a known enum value.
 
 ## Actions
 
-Each entry is `[code, args…]`. Entities are fight entity ids (indices in `data.leeks`), cells
-are map cell numbers. *Unconfirmed* fields have a stable position but an inferred meaning.
+Each entry is `[code, args…]`. Entities are fight entity ids (the `id` of an entry of
+`data.leeks`, which is in play order), cells are map cell numbers. *Unconfirmed* fields have a stable position but an inferred meaning.
 
 | Code | `ActionCode` | Arguments | `Action` |
 |---|---|---|---|
@@ -27,12 +27,12 @@ are map cell numbers. *Unconfirmed* fields have a stable position but an inferre
 | 5 | `PlayerDead` | entity, [killer*] | `PlayerDead` |
 | 6 | `NewTurn` | turn | `NewTurn` |
 | 7 | `EntityTurn` | entity | `EntityTurn` |
-| 8 | `EndTurn` | entity, tp, mp | `EndTurn` |
+| 8 | `EndTurn` | entity, current TP, current MP (full values, not what is left) | `EndTurn` |
 | 9 | `Summon` | caster, summon, cell, result | `Summon` |
 | 10 | `Move` | entity, destination, path | `Move` |
-| 11 | `Kill` | caster*, target* | `Kill` |
+| 11 | `Kill` | victim, victim (the killer is not recorded) | `Kill` |
 | 12 | `UseChip` | chip, cell, result | `UseChip` |
-| 13 | `SetWeapon` | weapon item | `SetWeapon` |
+| 13 | `SetWeapon` | weapon template | `SetWeapon` |
 | 14 | `StackEffect` | effect, value | `StackEffect` |
 | 15 | `OpenChest` | entity*, chest*, loot | `OpenChest` |
 | 16 | `UseWeapon` | cell, result | `UseWeapon` |

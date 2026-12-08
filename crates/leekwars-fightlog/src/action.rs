@@ -108,8 +108,8 @@ pub enum EffectSource {
 
 /// One action of the log.
 ///
-/// Entities are fight entity ids (indices into [`FightData::leeks`](crate::FightData)),
-/// cells are map cell numbers. Fields marked *unconfirmed* have a stable position in the log
+/// Entities are fight entity ids (the `id` of [`Entity`](crate::Entity); `FightData::leeks`
+/// is in play order, not id order), cells are map cell numbers. Fields marked *unconfirmed* have a stable position in the log
 /// but their meaning is inferred, not documented.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Action {
@@ -136,9 +136,9 @@ pub enum Action {
     EndTurn {
         /// The entity.
         entity: i32,
-        /// Turn points left.
+        /// The entity's current turn points (its full TP with buffs, not the TP left).
         tp: i32,
-        /// Movement points left.
+        /// The entity's current movement points (full MP with buffs, not the MP left).
         mp: i32,
     },
     /// An entity summons another.
@@ -161,11 +161,12 @@ pub enum Action {
         /// Cells walked through, destination included.
         path: Vec<i32>,
     },
-    /// *Unconfirmed*: an entity kills another.
+    /// An entity is killed. The official generator writes the victim in both fields (the
+    /// killer is not recorded).
     Kill {
-        /// The killer.
+        /// Victim (the generator writes the victim here too).
         caster: i32,
-        /// The victim.
+        /// Victim.
         target: i32,
     },
     /// The current entity uses a chip.
@@ -179,7 +180,7 @@ pub enum Action {
     },
     /// The current entity equips a weapon.
     SetWeapon {
-        /// Weapon item id.
+        /// The weapon's template (`Weapon::template`), not its item id.
         weapon: i32,
     },
     /// An effect stacks onto an existing one.
