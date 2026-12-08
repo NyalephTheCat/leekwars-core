@@ -38,3 +38,5 @@ Facts about ids, checked against the full snapshot:
 - `max_uses`: the API uses `-1` for unlimited; the model has `Option<u8>` (`None` = unlimited).
 - Effect `value1`/`value2` can be decimals: `f64`.
 - Effect targets and modifiers are bit sets ([`EffectTargets`], [`EffectModifiers`]).
+- An effect's **type is the API's `id` field**; its `type` field is another code, kept as
+  `Effect::category` (they coincide for only a third of the effects).

@@ -472,8 +472,9 @@ impl Cx {
             .map(|e| {
                 self.extra(table, &e.extra);
                 Effect {
-                    id: e.id,
-                    kind: EffectType::from(i64::from(e.kind)),
+                    // The effect type is the API's `id`; its `type` is something else.
+                    kind: EffectType::from(i64::from(e.id)),
+                    category: e.kind,
                     value1: e.value1,
                     value2: e.value2,
                     turns: e.turns,

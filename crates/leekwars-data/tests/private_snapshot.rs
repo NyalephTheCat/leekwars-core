@@ -54,6 +54,12 @@ fn latest_snapshot_is_fully_modelled() {
         Some(i64::from(pistol.item.raw()))
     );
     assert_eq!(pistol.effects[0].kind, leekwars_data::EffectType::Damage);
+    // The effect type is the API's `id`, not its `type` (they differ for most chips).
+    let steroid = data.chips.by_name("steroid").unwrap();
+    assert_eq!(
+        steroid.effects[0].kind,
+        leekwars_data::EffectType::RawBuffStrength
+    );
     eprintln!(
         "snapshot {}: {} items, {} weapons, {} chips, {} constants, {} functions",
         snapshot.path().display(),

@@ -97,7 +97,8 @@ pub struct Item {
     pub extra: Extra,
 }
 
-/// An effect of a weapon or chip.
+/// An effect of a weapon or chip. `id` is the effect type (`EFFECT_*`); `type` is a different
+/// code (see [`crate::Effect::category`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Effect {
     pub id: u16,

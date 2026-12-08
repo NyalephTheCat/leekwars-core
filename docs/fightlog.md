@@ -31,7 +31,7 @@ Each entry is `[code, args…]`. Entities are fight entity ids (the `id` of an e
 | 9 | `Summon` | caster, summon, cell, result | `Summon` |
 | 10 | `Move` | entity, destination, path | `Move` |
 | 11 | `Kill` | victim, victim (the killer is not recorded) | `Kill` |
-| 12 | `UseChip` | chip, cell, result | `UseChip` |
+| 12 | `UseChip` | chip template, cell, result | `UseChip` |
 | 13 | `SetWeapon` | weapon template | `SetWeapon` |
 | 14 | `StackEffect` | effect, value | `StackEffect` |
 | 15 | `OpenChest` | entity*, chest*, loot | `OpenChest` |

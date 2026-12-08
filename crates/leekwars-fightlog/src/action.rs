@@ -171,7 +171,7 @@ pub enum Action {
     },
     /// The current entity uses a chip.
     UseChip {
-        /// Chip id.
+        /// The chip's template (`Chip::template`), not its id.
         chip: i32,
         /// Target cell.
         cell: i32,

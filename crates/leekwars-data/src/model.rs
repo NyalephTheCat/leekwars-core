@@ -104,10 +104,11 @@ pub struct Range {
 /// An effect of a weapon or chip.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Effect {
-    /// Effect id as published by the API.
-    pub id: u16,
-    /// Effect type.
+    /// Effect type (the API's `id` field).
     pub kind: EffectType,
+    /// The API's `type` field: a category distinct from the effect type (meaning not
+    /// established yet).
+    pub category: u16,
     /// Base value.
     pub value1: f64,
     /// Random extra value (an effect rolls `value1 + jet * value2`).
