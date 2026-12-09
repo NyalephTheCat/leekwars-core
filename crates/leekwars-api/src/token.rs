@@ -26,6 +26,12 @@ impl Token {
     pub(crate) fn expose(&self) -> &str {
         &self.0
     }
+
+    /// The secret itself, to hand to a credential store (an OS keyring) and nowhere else:
+    /// never print, log or write it to a file.
+    pub fn secret(&self) -> &str {
+        &self.0
+    }
 }
 
 impl fmt::Debug for Token {

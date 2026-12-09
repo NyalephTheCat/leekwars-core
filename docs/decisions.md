@@ -33,3 +33,11 @@ provided); map types stay numbers.
 
 reqwest + tokio, a process-wide limiter (5 req/s), an opt-in per-account response cache, and a
 token type that cannot be printed.
+
+## C-006 — Account endpoints typed loosely; 429 retried · 2026-12-09
+
+Account responses (`Farmer`, `PrivateLeek`, `AiTree`…) type the fields consumers rely on and
+keep the rest in a flattened `other` map, so they stay lossless (C-002) without modelling the
+whole site. A `429 rate_limit` answer is retried after its `retry_after` (up to 3 times): the
+server refuses before executing, so retrying is safe for writes. Rejected: surfacing every
+429 to callers (each would reimplement the same wait).

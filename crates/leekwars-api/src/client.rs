@@ -14,6 +14,8 @@ pub const DEFAULT_BASE_URL: &str = "https://leekwars.com/api/";
 
 const USER_AGENT: &str = concat!("leekwars-api/", env!("CARGO_PKG_VERSION"));
 const ERROR_BODY_PREFIX: usize = 300;
+const MAX_RATE_LIMIT_RETRIES: u32 = 3;
+const MAX_RETRY_AFTER: Duration = Duration::from_secs(10);
 
 /// Builder of a [`Client`].
 #[derive(Clone, Debug)]
@@ -90,6 +92,34 @@ impl ClientBuilder {
     }
 }
 
+/// HTTP method of a request that sends a form ([`Client::send_form`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Method {
+    /// `POST`.
+    Post,
+    /// `PUT`.
+    Put,
+    /// `DELETE`.
+    Delete,
+}
+
+impl Method {
+    /// The method's name (`"POST"`, `"PUT"`, `"DELETE"`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Method::Post => "POST",
+            Method::Put => "PUT",
+            Method::Delete => "DELETE",
+        }
+    }
+}
+
+impl std::fmt::Display for Method {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// leekwars.com API client. Cheap to clone; clones share the rate limiter.
 #[derive(Clone, Debug)]
 pub struct Client {
@@ -104,6 +134,24 @@ impl Client {
     /// A builder with the defaults (public API, no token, no cache, 5 requests per second).
     pub fn builder() -> ClientBuilder {
         ClientBuilder::default()
+    }
+
+    /// A client for another credential (another account, or a session) sharing this one's
+    /// connection pool, base URL and rate limiter, with its own response cache directory
+    /// (`None`: no cache). Use it to keep one request budget across all accounts.
+    pub fn with_token(&self, token: Option<Token>, cache_dir: Option<PathBuf>) -> Client {
+        Client {
+            http: self.http.clone(),
+            base_url: self.base_url.clone(),
+            token,
+            cache: cache_dir.map(Cache::new),
+            limiter: self.limiter.clone(),
+        }
+    }
+
+    /// The API root URL (with its trailing `/`).
+    pub fn base_url(&self) -> &str {
+        &self.base_url
     }
 
     /// Whether requests are authenticated.
@@ -150,7 +198,27 @@ impl Client {
         path: &str,
         form: &[(&str, &str)],
     ) -> Result<T, ApiError> {
-        let request = self.http.post(self.url(path)).form(form);
+        self.send_form(Method::Post, path, form).await
+    }
+
+    /// Sends a form with `method` (`POST`, `PUT` or `DELETE`) and decodes the JSON answer.
+    /// Never cached. Values that the API types as `json` are passed as JSON text.
+    ///
+    /// Like [`post_form`](Self::post_form), this sends what it is given: confirming account
+    /// writes is the caller's job.
+    pub async fn send_form<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        form: &[(&str, &str)],
+    ) -> Result<T, ApiError> {
+        let url = self.url(path);
+        let request = match method {
+            Method::Post => self.http.post(url),
+            Method::Put => self.http.put(url),
+            Method::Delete => self.http.delete(url),
+        }
+        .form(form);
         let body = self.send(path, request).await?;
         decode(path, &body)
     }
@@ -163,14 +231,30 @@ impl Client {
         if let Some(token) = &self.token {
             request = request.bearer_auth(token.expose());
         }
-        self.limiter.wait().await;
         let network = |source| ApiError::Network {
             path: path.to_owned(),
             source,
         };
-        let response = request.send().await.map_err(network)?;
-        let status = response.status();
-        let body = response.bytes().await.map_err(network)?.to_vec();
+        let request = request.build().map_err(network)?;
+        let mut retries = 0;
+        let (status, body) = loop {
+            // Form and empty bodies always clone (no streaming bodies are sent).
+            let current = request
+                .try_clone()
+                .ok_or_else(|| ApiError::Setup(format!("{path}: request cannot be resent")))?;
+            self.limiter.wait().await;
+            let response = self.http.execute(current).await.map_err(network)?;
+            let status = response.status();
+            let body = response.bytes().await.map_err(network)?.to_vec();
+            if status.as_u16() == 429 && retries < MAX_RATE_LIMIT_RETRIES {
+                // `{"error":"rate_limit","limit":5,"retry_after":1}`: the request was not
+                // executed, so sending it again is safe (writes included).
+                retries += 1;
+                tokio::time::sleep(retry_after(&body)).await;
+                continue;
+            }
+            break (status, body);
+        };
         if status.is_success() {
             if let Some(error) = api_error(&body) {
                 return Err(ApiError::Api {
@@ -195,6 +279,17 @@ impl Client {
             },
         })
     }
+}
+
+/// How long a `429` answer asks to wait (`retry_after`, seconds; 1 s when absent; at most
+/// 10 s).
+fn retry_after(body: &[u8]) -> Duration {
+    let seconds = serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|v| v.get("retry_after").and_then(Value::as_f64))
+        .filter(|s| s.is_finite() && *s >= 0.0)
+        .unwrap_or(1.0);
+    Duration::from_secs_f64(seconds).min(MAX_RETRY_AFTER)
 }
 
 /// The API's error message, if the body is `{"error": "…", …}`.
