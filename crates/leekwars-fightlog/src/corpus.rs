@@ -1,15 +1,18 @@
 //! Fight corpora on disk (feature `corpus`).
 //!
-//! A corpus is a directory of monthly files plus named id sets:
+//! A corpus is a directory of monthly files, their segments, and named id sets:
 //!
 //! ```text
-//! <dir>/YYYY-MM.jsonl.zst    verbatim fight/get responses, one per line, sorted by id;
-//!                            the month is the UTC month of the record's `date`
-//! <dir>/sets/<name>.ids      fight ids, one per line, sorted (provenance; sets may overlap)
+//! <dir>/YYYY-MM.jsonl.zst          verbatim fight/get responses, one per line, sorted by id;
+//!                                  the month is the UTC month of the record's `date`
+//! <dir>/YYYY-MM.sNNNNNN.jsonl.zst  a segment: records appended to that month later (sorted)
+//! <dir>/sets/<name>.ids            fight ids, one per line, sorted (provenance; may overlap)
 //! ```
 //!
-//! A fight id appears in exactly one monthly file. Files are zstd with a long window
-//! (`zstd -d --long=27` to decompress by hand).
+//! A fight id appears in exactly one file. [`Corpus::add`] rewrites a month (folding its
+//! segments in); [`Corpus::append`] only writes a new segment, so large corpora grow without
+//! rewriting what they hold. Files are zstd with a long window (`zstd -d --long=27` to
+//! decompress by hand).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -85,7 +88,7 @@ impl Corpus {
         &self.dir
     }
 
-    /// Monthly files, oldest first.
+    /// Monthly files and segments, oldest month first (a month's file before its segments).
     pub fn files(&self) -> Result<Vec<PathBuf>, CorpusError> {
         let mut files = Vec::new();
         let entries = match fs::read_dir(&self.dir) {
@@ -107,14 +110,19 @@ impl Corpus {
         Ok(files)
     }
 
-    /// Every record as raw JSON, file by file, in id order within a file.
+    /// Every record as raw JSON, file by file, in id order within a file. Streams: one
+    /// record is in memory at a time.
     pub fn raw_records(
         &self,
     ) -> Result<impl Iterator<Item = Result<Value, CorpusError>>, CorpusError> {
         let files = self.files()?;
-        Ok(files.into_iter().flat_map(|file| match read_lines(&file) {
-            Ok(lines) => lines,
-            Err(e) => vec![Err(e)],
+        Ok(files.into_iter().flat_map(|file| {
+            let lines: Box<dyn Iterator<Item = Result<Value, CorpusError>>> =
+                match stream_lines(&file) {
+                    Ok(lines) => Box::new(lines),
+                    Err(e) => Box::new(std::iter::once(Err(e))),
+                };
+            lines
         }))
     }
 
@@ -161,40 +169,83 @@ impl Corpus {
     }
 
     /// Adds raw `fight/get` responses; a record with an id already present replaces it.
-    /// Monthly files are rewritten atomically.
+    /// Monthly files are rewritten atomically, folding in their segments (the whole month is
+    /// held in memory: for large corpora, use [`Corpus::append`]).
     pub fn add(&self, records: impl IntoIterator<Item = Value>) -> Result<AddStats, CorpusError> {
-        let mut by_month: BTreeMap<String, Vec<(u64, Value)>> = BTreeMap::new();
-        for record in records {
-            let id = record
-                .get("id")
-                .and_then(Value::as_u64)
-                .ok_or(CorpusError::MissingField("id"))?;
-            let month = month_of(&record)?;
-            by_month.entry(month).or_default().push((id, record));
-        }
         let mut stats = AddStats::default();
-        for (month, records) in by_month {
-            let path = self.dir.join(format!("{month}{SUFFIX}"));
-            let mut merged: BTreeMap<u64, Value> = BTreeMap::new();
-            if path.exists() {
-                for raw in read_lines(&path)? {
-                    let raw = raw?;
-                    let id = raw
-                        .get("id")
-                        .and_then(Value::as_u64)
-                        .ok_or(CorpusError::MissingField("id"))?;
-                    merged.insert(id, raw);
-                }
+        for (month, records) in by_month(records)? {
+            let s = self.rewrite_month(&month, records)?;
+            stats.added += s.added;
+            stats.replaced += s.replaced;
+        }
+        Ok(stats)
+    }
+
+    /// Rewrites a month's file with its segments and `records` folded in, then removes the
+    /// segments.
+    fn rewrite_month(
+        &self,
+        month: &str,
+        records: Vec<(u64, Value)>,
+    ) -> Result<AddStats, CorpusError> {
+        let mut stats = AddStats::default();
+        let path = self.dir.join(format!("{month}{SUFFIX}"));
+        let segments = self.segments(month)?;
+        let mut merged: BTreeMap<u64, Value> = BTreeMap::new();
+        for file in std::iter::once(&path).chain(&segments) {
+            if !file.exists() {
+                continue;
             }
-            for (id, record) in records {
-                if merged.insert(id, record).is_some() {
-                    stats.replaced += 1;
-                } else {
-                    stats.added += 1;
-                }
+            for raw in stream_lines(file)? {
+                let raw = raw?;
+                let id = raw
+                    .get("id")
+                    .and_then(Value::as_u64)
+                    .ok_or(CorpusError::MissingField("id"))?;
+                merged.insert(id, raw);
             }
+        }
+        for (id, record) in records {
+            if merged.insert(id, record).is_some() {
+                stats.replaced += 1;
+            } else {
+                stats.added += 1;
+            }
+        }
+        let mut body = Vec::new();
+        for record in merged.values() {
+            serde_json::to_writer(&mut body, record).map_err(|source| CorpusError::Json {
+                path: path.clone(),
+                line: 0,
+                source,
+            })?;
+            body.push(b'\n');
+        }
+        write_atomic(&path, &compress(&body).map_err(io(&path))?)?;
+        // The month file now holds the segments' records: a crash before this point leaves
+        // duplicates (readers see a record twice), never a loss.
+        for segment in segments {
+            fs::remove_file(&segment).map_err(io(&segment))?;
+        }
+        Ok(stats)
+    }
+
+    /// Appends raw `fight/get` responses whose ids are **not** in the corpus yet (check with
+    /// the sets: an id already present would be held twice), as one new segment per month.
+    /// Writes only the new records, atomically; returns how many were written.
+    pub fn append(&self, records: impl IntoIterator<Item = Value>) -> Result<usize, CorpusError> {
+        let mut written = 0;
+        for (month, mut records) in by_month(records)? {
+            records.sort_by_key(|(id, _)| *id);
+            let next = self
+                .segments(&month)?
+                .iter()
+                .filter_map(|p| segment_number(p))
+                .max()
+                .map_or(1, |n| n + 1);
+            let path = self.dir.join(format!("{month}.s{next:06}{SUFFIX}"));
             let mut body = Vec::new();
-            for record in merged.values() {
+            for (_, record) in &records {
                 serde_json::to_writer(&mut body, record).map_err(|source| CorpusError::Json {
                     path: path.clone(),
                     line: 0,
@@ -203,9 +254,70 @@ impl Corpus {
                 body.push(b'\n');
             }
             write_atomic(&path, &compress(&body).map_err(io(&path))?)?;
+            written += records.len();
         }
-        Ok(stats)
+        Ok(written)
     }
+
+    /// Folds every month's segments into its monthly file ([`Corpus::add`] with nothing new).
+    pub fn compact(&self) -> Result<(), CorpusError> {
+        let months: BTreeSet<String> = self
+            .files()?
+            .iter()
+            .filter(|p| segment_number(p).is_some())
+            .filter_map(|p| {
+                p.file_name()?
+                    .to_str()?
+                    .split('.')
+                    .next()
+                    .map(str::to_owned)
+            })
+            .collect();
+        for month in months {
+            self.rewrite_month(&month, Vec::new())?;
+        }
+        Ok(())
+    }
+
+    /// The month's segment files, in order.
+    fn segments(&self, month: &str) -> Result<Vec<PathBuf>, CorpusError> {
+        let prefix = format!("{month}.s");
+        let mut out: Vec<PathBuf> = self
+            .files()?
+            .into_iter()
+            .filter(|p| {
+                p.file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.starts_with(&prefix))
+                    && segment_number(p).is_some()
+            })
+            .collect();
+        out.sort();
+        Ok(out)
+    }
+}
+
+/// Records grouped by month, with their ids.
+fn by_month(
+    records: impl IntoIterator<Item = Value>,
+) -> Result<BTreeMap<String, Vec<(u64, Value)>>, CorpusError> {
+    let mut by_month: BTreeMap<String, Vec<(u64, Value)>> = BTreeMap::new();
+    for record in records {
+        let id = record
+            .get("id")
+            .and_then(Value::as_u64)
+            .ok_or(CorpusError::MissingField("id"))?;
+        let month = month_of(&record)?;
+        by_month.entry(month).or_default().push((id, record));
+    }
+    Ok(by_month)
+}
+
+/// The number of a segment file (`YYYY-MM.sNNNNNN.jsonl.zst`), `None` for a month file.
+fn segment_number(path: &Path) -> Option<u32> {
+    let name = path.file_name()?.to_str()?.strip_suffix(SUFFIX)?;
+    let (_, segment) = name.split_once('.')?;
+    segment.strip_prefix('s')?.parse().ok()
 }
 
 /// UTC month (`YYYY-MM`) of a record's `date`.
@@ -219,26 +331,28 @@ fn month_of(record: &Value) -> Result<String, CorpusError> {
     Ok(ts.strftime("%Y-%m").to_string())
 }
 
-fn read_lines(path: &Path) -> Result<Vec<Result<Value, CorpusError>>, CorpusError> {
+/// The records of one file, read as they are consumed.
+fn stream_lines(
+    path: &Path,
+) -> Result<impl Iterator<Item = Result<Value, CorpusError>> + use<>, CorpusError> {
     let file = fs::File::open(path).map_err(io(path))?;
     let mut decoder = zstd::Decoder::new(file).map_err(io(path))?;
     decoder.window_log_max(ZSTD_WINDOW_LOG).map_err(io(path))?;
-    let reader = BufReader::new(decoder);
-    let mut out = Vec::new();
-    for (index, line) in reader.lines().enumerate() {
-        let line = line.map_err(io(path))?;
-        if line.is_empty() {
-            continue;
-        }
-        out.push(
-            serde_json::from_str(&line).map_err(|source| CorpusError::Json {
-                path: path.to_owned(),
-                line: index + 1,
-                source,
-            }),
-        );
-    }
-    Ok(out)
+    let path = path.to_owned();
+    Ok(BufReader::new(decoder)
+        .lines()
+        .enumerate()
+        .filter_map(move |(index, line)| match line {
+            Ok(line) if line.is_empty() => None,
+            Ok(line) => Some(
+                serde_json::from_str(&line).map_err(|source| CorpusError::Json {
+                    path: path.clone(),
+                    line: index + 1,
+                    source,
+                }),
+            ),
+            Err(e) => Some(Err(io(&path)(e))),
+        }))
 }
 
 fn compress(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
@@ -313,5 +427,67 @@ mod tests {
         corpus.add_to_set("mine", [2]).unwrap();
         assert_eq!(corpus.set("mine").unwrap(), BTreeSet::from([1, 2, 3]));
         assert!(corpus.set("none").unwrap().is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn append_segments_then_fold() {
+        let dir = std::env::temp_dir().join(format!("leekwars-corpus-seg-{}", std::process::id()));
+        let corpus = Corpus::new(&dir);
+        let rec = |id: u64, date: i64| json!({"id": id, "date": date});
+        corpus.add([rec(5, 1796083200)]).unwrap();
+        assert_eq!(
+            corpus
+                .append([rec(9, 1796083300), rec(7, 1796083300)])
+                .unwrap(),
+            2
+        );
+        assert_eq!(
+            corpus
+                .append([rec(8, 1796083400), rec(1, 1796083199)])
+                .unwrap(),
+            2
+        );
+        let names = |c: &Corpus| -> Vec<String> {
+            c.files()
+                .unwrap()
+                .iter()
+                .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+                .collect()
+        };
+        assert_eq!(
+            names(&corpus),
+            [
+                "2026-11.s000001.jsonl.zst",
+                "2026-12.jsonl.zst",
+                "2026-12.s000001.jsonl.zst",
+                "2026-12.s000002.jsonl.zst"
+            ]
+        );
+        let ids = |c: &Corpus| -> Vec<u64> {
+            c.raw_records()
+                .unwrap()
+                .map(|r| r.unwrap()["id"].as_u64().unwrap())
+                .collect()
+        };
+        assert_eq!(ids(&corpus), [1, 5, 7, 9, 8]);
+        // `add` folds the month's segments in; `compact` the rest.
+        let stats = corpus.add([rec(6, 1796083500)]).unwrap();
+        assert_eq!(
+            stats,
+            AddStats {
+                added: 1,
+                replaced: 0
+            }
+        );
+        assert_eq!(
+            names(&corpus),
+            ["2026-11.s000001.jsonl.zst", "2026-12.jsonl.zst"]
+        );
+        assert_eq!(ids(&corpus), [1, 5, 6, 7, 8, 9]);
+        corpus.compact().unwrap();
+        assert_eq!(names(&corpus), ["2026-11.jsonl.zst", "2026-12.jsonl.zst"]);
+        assert_eq!(ids(&corpus), [1, 5, 6, 7, 8, 9]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
