@@ -1010,6 +1010,15 @@
       {
         "category": 5,
         "deprecated": false,
+        "id": 520,
+        "name": "EFFECT_DAMAGE_TO_VITALITY",
+        "replacement": null,
+        "type": 6,
+        "value": "66"
+      },
+      {
+        "category": 5,
+        "deprecated": false,
         "id": 68,
         "name": "EFFECT_RELATIVE_SHIELD",
         "replacement": null,
@@ -1397,6 +1406,15 @@
       {
         "category": 5,
         "deprecated": false,
+        "id": 522,
+        "name": "ENTITY_FLAG",
+        "replacement": null,
+        "type": 6,
+        "value": "7"
+      },
+      {
+        "category": 5,
+        "deprecated": false,
         "id": 116,
         "name": "ENTITY_LEEK",
         "replacement": null,
@@ -1735,6 +1753,15 @@
         "replacement": null,
         "type": 1,
         "value": "626"
+      },
+      {
+        "category": 6,
+        "deprecated": false,
+        "id": 519,
+        "name": "WEAPON_LEEK_SABER",
+        "replacement": null,
+        "type": 1,
+        "value": "651"
       },
       {
         "category": 6,
@@ -3800,6 +3827,15 @@
       {
         "category": 9,
         "deprecated": false,
+        "id": 521,
+        "name": "AREA_PERPENDICULAR_LINE",
+        "replacement": null,
+        "type": 6,
+        "value": "16"
+      },
+      {
+        "category": 9,
+        "deprecated": false,
         "id": 253,
         "name": "AREA_FIRST_INLINE",
         "replacement": null,
@@ -4012,6 +4048,15 @@
         "replacement": null,
         "type": 6,
         "value": "4"
+      },
+      {
+        "category": 9,
+        "deprecated": false,
+        "id": 523,
+        "name": "FIGHT_TYPE_CAPTURE_FLAG",
+        "replacement": null,
+        "type": 6,
+        "value": "8"
       },
       {
         "category": 9,
@@ -4547,11 +4592,51 @@
       {
         "category": 12,
         "deprecated": false,
+        "id": 509,
+        "name": "COLOR_BLACK",
+        "polyglot_only": true,
+        "replacement": null,
+        "type": 1,
+        "value": "0"
+      },
+      {
+        "category": 12,
+        "deprecated": false,
         "id": 96,
         "name": "COLOR_BLUE",
         "replacement": null,
         "type": 1,
         "value": "255"
+      },
+      {
+        "category": 12,
+        "deprecated": false,
+        "id": 518,
+        "name": "COLOR_BROWN",
+        "polyglot_only": true,
+        "replacement": null,
+        "type": 1,
+        "value": "10824234"
+      },
+      {
+        "category": 12,
+        "deprecated": false,
+        "id": 513,
+        "name": "COLOR_CYAN",
+        "polyglot_only": true,
+        "replacement": null,
+        "type": 1,
+        "value": "65535"
+      },
+      {
+        "category": 12,
+        "deprecated": false,
+        "id": 511,
+        "name": "COLOR_GRAY",
+        "polyglot_only": true,
+        "replacement": null,
+        "type": 1,
+        "value": "8421504"
       },
       {
         "category": 12,
@@ -4565,11 +4650,71 @@
       {
         "category": 12,
         "deprecated": false,
+        "id": 514,
+        "name": "COLOR_MAGENTA",
+        "polyglot_only": true,
+        "replacement": null,
+        "type": 1,
+        "value": "16711935"
+      },
+      {
+        "category": 12,
+        "deprecated": false,
+        "id": 515,
+        "name": "COLOR_ORANGE",
+        "polyglot_only": true,
+        "replacement": null,
+        "type": 1,
+        "value": "16753920"
+      },
+      {
+        "category": 12,
+        "deprecated": false,
+        "id": 517,
+        "name": "COLOR_PINK",
+        "polyglot_only": true,
+        "replacement": null,
+        "type": 1,
+        "value": "16761035"
+      },
+      {
+        "category": 12,
+        "deprecated": false,
+        "id": 516,
+        "name": "COLOR_PURPLE",
+        "polyglot_only": true,
+        "replacement": null,
+        "type": 1,
+        "value": "8388736"
+      },
+      {
+        "category": 12,
+        "deprecated": false,
         "id": 98,
         "name": "COLOR_RED",
         "replacement": null,
         "type": 1,
         "value": "16711680"
+      },
+      {
+        "category": 12,
+        "deprecated": false,
+        "id": 510,
+        "name": "COLOR_WHITE",
+        "polyglot_only": true,
+        "replacement": null,
+        "type": 1,
+        "value": "16777215"
+      },
+      {
+        "category": 12,
+        "deprecated": false,
+        "id": 512,
+        "name": "COLOR_YELLOW",
+        "polyglot_only": true,
+        "replacement": null,
+        "type": 1,
+        "value": "16776960"
       },
       {
         "category": 13,
@@ -5134,6 +5279,23 @@
         "trophy": null,
         "type": 2
       },
+      "651": {
+        "buyable": true,
+        "buyable_crystals": false,
+        "crystals": 0,
+        "id": 651,
+        "level": 249,
+        "market": true,
+        "name": "weapon_leek_saber",
+        "params": "45",
+        "price": 6500000,
+        "public": true,
+        "rarity": 4,
+        "sellable": true,
+        "singleton": true,
+        "trophy": 505,
+        "type": 1
+      },
       "69": {
         "buyable": true,
         "buyable_crystals": true,
@@ -5423,6 +5585,52 @@
         "passive_effects": [],
         "template": 1
       },
+      "45": {
+        "area": 16,
+        "cost": 12,
+        "effects": [
+          {
+            "id": 1,
+            "modifiers": 0,
+            "targets": 31,
+            "turns": 0,
+            "type": 1,
+            "value1": 110,
+            "value2": 20
+          },
+          {
+            "id": 59,
+            "modifiers": 0,
+            "targets": 31,
+            "turns": 1,
+            "type": 9,
+            "value1": 13,
+            "value2": 0
+          }
+        ],
+        "forgotten": true,
+        "id": 45,
+        "item": 651,
+        "launch_type": 7,
+        "level": 249,
+        "los": true,
+        "max_range": 1,
+        "max_uses": 1,
+        "min_range": 1,
+        "name": "leek_saber",
+        "passive_effects": [
+          {
+            "id": 66,
+            "modifiers": 0,
+            "targets": 31,
+            "turns": 0,
+            "type": 0,
+            "value1": 10,
+            "value2": 0
+          }
+        ],
+        "template": 45
+      },
       "5": {
         "area": 1,
         "cost": 5,
@@ -5512,18 +5720,18 @@
     "chips": "620b84ca",
     "complexities": "ac6634e5",
     "components": "abb0e083",
-    "constants": "6a968324",
-    "functions": "0f91f29b",
-    "hat_templates": "95bfbeee",
-    "hats": "97d6b4e7",
-    "items": "31b18d70",
+    "constants": "0739f4bb",
+    "functions": "ec88bf59",
+    "hat_templates": "44b7a7d0",
+    "hats": "b7bbed74",
+    "items": "4e655f75",
     "pomps": "3380b792",
-    "potions": "7dfb30d4",
-    "schemes": "0ecbe57c",
+    "potions": "3aa8e003",
+    "schemes": "cadfabcc",
     "summon_templates": "b39ceae7",
-    "trophies": "0a73ac4e",
+    "trophies": "567aa926",
     "trophy_categories": "a38615ea",
-    "weapons": "d39c6132"
+    "weapons": "e26398b2"
   },
-  "master_version": "22e5a5835edc33d0"
+  "master_version": "f47f1643bc46c5cc"
 }

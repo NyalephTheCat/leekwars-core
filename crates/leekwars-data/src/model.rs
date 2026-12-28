@@ -335,6 +335,9 @@ pub struct Constant {
     pub deprecated: bool,
     /// Replacement constant id, if deprecated.
     pub replacement: Option<u16>,
+    /// For JavaScript and Python AIs only: LeekScript does not have it.
+    #[serde(default)]
+    pub polyglot_only: bool,
 }
 
 impl Constant {

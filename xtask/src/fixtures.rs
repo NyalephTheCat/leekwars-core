@@ -14,7 +14,13 @@ use leekwars_fightlog::FightType;
 use leekwars_fightlog::corpus::Corpus;
 use serde_json::{Map, Value};
 
-const WEAPONS: &[&str] = &["pistol", "magnum", "laser", "grenade_launcher"];
+const WEAPONS: &[&str] = &[
+    "pistol",
+    "magnum",
+    "laser",
+    "grenade_launcher",
+    "leek_saber",
+];
 const CHIPS: &[&str] = &["shock", "bandage", "helmet", "teleportation", "puny_bulb"];
 
 pub fn regenerate(private: &Path, workspace: &Path) -> Result<()> {
@@ -169,6 +175,7 @@ fn fixture_name(record: &Value) -> Option<&'static str> {
         FightType::War => "war",
         FightType::ChestHunt => "chest-hunt",
         FightType::Colossus => "colossus",
+        FightType::CaptureFlag => "capture-flag",
         FightType::Other(_) => return None,
     })
 }
