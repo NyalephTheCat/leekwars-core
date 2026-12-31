@@ -308,6 +308,7 @@ impl GameData {
                     category: c.category,
                     deprecated: c.deprecated,
                     replacement: c.replacement,
+                    polyglot_only: c.polyglot_only,
                 }
             })
             .collect();

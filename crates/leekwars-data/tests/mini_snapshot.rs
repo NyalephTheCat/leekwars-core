@@ -42,6 +42,15 @@ fn pistol() {
 }
 
 #[test]
+fn leek_saber() {
+    // The first weapon with a perpendicular line and a damage to max life passive (3.07).
+    let data = data();
+    let saber = data.weapons.by_name("leek_saber").expect("leek_saber");
+    assert_eq!(saber.area, Area::PerpendicularLine);
+    assert_eq!(saber.passive_effects[0].kind, EffectType::DamageToVitality);
+}
+
+#[test]
 fn chips_and_summons() {
     let data = data();
     let shock = data.chips.by_name("shock").expect("shock");

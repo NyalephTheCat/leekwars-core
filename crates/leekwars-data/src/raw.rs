@@ -295,6 +295,9 @@ pub struct Constant {
     pub category: u8,
     pub deprecated: bool,
     pub replacement: Option<u16>,
+    /// Published when true only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub polyglot_only: bool,
     #[serde(flatten)]
     pub extra: Extra,
 }
